@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シンプルタスクボード</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", "Meiryo", sans-serif;
+    background: #0079bf; color: #172b4d; min-height: 100vh;
+  }
+  header { display: flex; align-items: center; justify-content: space-between; padding-right: 24px; }
+  h1 { margin: 0; padding: 16px 24px; color: #fff; font-size: 20px; }
+  .tools { display: flex; gap: 8px; }
+  .tools button {
+    background: rgba(255,255,255,.25); color: #fff; border: none; border-radius: 4px;
+    padding: 6px 12px; cursor: pointer;
+  }
+  .tools button:hover { background: rgba(255,255,255,.4); }
+  .board { display: flex; gap: 16px; padding: 0 24px 24px; align-items: flex-start; overflow-x: auto; }
+  .list {
+    background: #ebecf0; border-radius: 8px; width: 280px; padding: 10px;
+    flex-shrink: 0;
+  }
+  .list.over { background: #dcdfe6; }
+  .list.add { background: rgba(255,255,255,.24); }
+  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 4px 10px; }
+  .list-head h2 { font-size: 15px; margin: 0; flex: 1; cursor: pointer; word-break: break-word; }
+  .icon-btn {
+    border: none; background: none; color: #6b778c; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px;
+  }
+  .icon-btn:hover { color: #172b4d; }
+  .icon-btn.danger:hover { color: #c9372c; }
+  .cards { min-height: 8px; }
+  .card {
+    background: #fff; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;
+    box-shadow: 0 1px 0 rgba(9,30,66,.25); cursor: grab;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .card span { flex: 1; word-break: break-word; }
+  .card .btns { display: flex; gap: 2px; align-items: flex-start; }
+  .card.dragging { opacity: .4; }
+  .placeholder { height: 36px; border: 2px dashed #8590a2; border-radius: 6px; margin-bottom: 8px; }
+  .edit { flex: 1; min-width: 0; padding: 4px 6px; border: 2px solid #0079bf; border-radius: 4px; font: inherit; }
+  form { display: flex; gap: 6px; margin-top: 4px; }
+  form input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #c1c7d0; border-radius: 4px; }
+  form button {
+    background: #0079bf; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer;
+  }
+  form button:hover { background: #026aa7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>シンプルタスクボード</h1>
+  <div class="tools">
+    <button id="exportBtn" type="button">エクスポート</button>
+    <button id="importBtn" type="button">インポート</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+</header>
+<div class="board" id="board"></div>
+
+<script>
+const KEY = "simple-task-board";
+const DEFAULT_LISTS = [
+  { id: "todo", title: "未着手" },
+  { id: "doing", title: "進行中" },
+  { id: "done", title: "完了" },
+];
+
+// ---- 状態の読み込み(旧形式=カード配列のみ、にも対応) ----
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (Array.isArray(raw)) return normalize(DEFAULT_LISTS, raw);
+    if (raw && Array.isArray(raw.lists) && Array.isArray(raw.cards)) return normalize(raw.lists, raw.cards);
+  } catch (e) { /* 壊れたデータは初期状態にする */ }
+  return { lists: structuredClone(DEFAULT_LISTS), cards: [] };
+}
+function normalize(lists, cards) {
+  const ids = new Set(lists.map(l => l.id));
+  return {
+    lists: lists.map(l => ({ id: l.id, title: l.title })),
+    cards: cards.filter(c => ids.has(c.list)).map(c => ({ id: c.id, text: c.text, list: c.list })),
+  };
+}
+
+let { lists, cards } = load(); // cards の並び順 = 各リスト内の表示順
+let dragId = null;
+const placeholder = document.createElement("div");
+placeholder.className = "placeholder";
+
+const save = () => localStorage.setItem(KEY, JSON.stringify({ lists, cards }));
+const newId = () => Date.now() + Math.random();
+
+// ---- その場編集(Enter/フォーカス外れで確定、Escで取消) ----
+function startEdit(target, value, onSave) {
+  const input = document.createElement("input");
+  input.className = "edit";
+  input.value = value;
+  const draggable = target.closest("[draggable]");
+  if (draggable) draggable.draggable = false;
+  target.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return;
+    done = true;
+    const v = input.value.trim();
+    if (ok && v && v !== value) { onSave(v); save(); }
+    render();
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") finish(true);
+    else if (e.key === "Escape") finish(false);
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+// ---- カード移動(listId 内の index 番目へ) ----
+function moveCard(id, listId, index) {
+  const card = cards.find(c => c.id === id);
+  if (!card) return;
+  cards = cards.filter(c => c.id !== id);
+  card.list = listId;
+  const inList = cards.filter(c => c.list === listId);
+  if (index >= inList.length) {
+    if (inList.length) cards.splice(cards.indexOf(inList[inList.length - 1]) + 1, 0, card);
+    else cards.push(card);
+  } else {
+    cards.splice(cards.indexOf(inList[index]), 0, card);
+  }
+}
+
+// ドラッグ位置から、挿入先(placeholderを置く位置)を決める
+function placePlaceholder(cardsEl, y) {
+  const others = [...cardsEl.querySelectorAll(".card:not(.dragging)")];
+  const next = others.find(el => {
+    const r = el.getBoundingClientRect();
+    return y < r.top + r.height / 2;
+  });
+  if (next) cardsEl.insertBefore(placeholder, next);
+  else cardsEl.appendChild(placeholder);
+}
+
+function render() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  for (const l of lists) {
+    const listEl = document.createElement("div");
+    listEl.className = "list";
+
+    // ヘッダー(タイトルをクリックで名前変更、×でリスト削除)
+    const head = document.createElement("div");
+    head.className = "list-head";
+    const h = document.createElement("h2");
+    h.textContent = l.title;
+    h.title = "クリックで名前を変更";
+    h.addEventListener("click", () => startEdit(h, l.title, v => { l.title = v; }));
+    const delList = document.createElement("button");
+    delList.className = "icon-btn danger";
+    delList.textContent = "×";
+    delList.title = "リストを削除";
+    delList.addEventListener("click", () => {
+      const n = cards.filter(c => c.list === l.id).length;
+      if (n > 0 && !confirm(`リスト「${l.title}」と、中の${n}枚のカードを削除します。よろしいですか?`)) return;
+      lists = lists.filter(x => x.id !== l.id);
+      cards = cards.filter(c => c.list !== l.id);
+      save(); render();
+    });
+    head.append(h, delList);
+    listEl.appendChild(head);
+
+    // カード一覧
+    const cardsEl = document.createElement("div");
+    cardsEl.className = "cards";
+    for (const c of cards.filter(c => c.list === l.id)) {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.draggable = true;
+      el.addEventListener("dragstart", e => {
+        dragId = c.id;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", "");
+        setTimeout(() => el.classList.add("dragging"), 0);
+      });
+      el.addEventListener("dragend", () => { dragId = null; placeholder.remove(); render(); });
+
+      const span = document.createElement("span");
+      span.textContent = c.text;
+      span.title = "ダブルクリックで編集";
+      span.addEventListener("dblclick", () => startEdit(span, c.text, v => { c.text = v; }));
+
+      const btns = document.createElement("div");
+      btns.className = "btns";
+      const edit = document.createElement("button");
+      edit.className = "icon-btn";
+      edit.textContent = "✎";
+      edit.title = "編集";
+      edit.addEventListener("click", () => startEdit(span, c.text, v => { c.text = v; }));
+      const del = document.createElement("button");
+      del.className = "icon-btn danger";
+      del.textContent = "×";
+      del.title = "削除";
+      del.addEventListener("click", () => {
+        cards = cards.filter(x => x.id !== c.id);
+        save(); render();
+      });
+      btns.append(edit, del);
+
+      el.append(span, btns);
+      cardsEl.appendChild(el);
+    }
+    listEl.appendChild(cardsEl);
+
+    // ドロップ先
+    listEl.addEventListener("dragover", e => {
+      if (dragId === null) return;
+      e.preventDefault();
+      listEl.classList.add("over");
+      placePlaceholder(cardsEl, e.clientY);
+    });
+    listEl.addEventListener("dragleave", e => {
+      if (!listEl.contains(e.relatedTarget)) listEl.classList.remove("over");
+    });
+    listEl.addEventListener("drop", e => {
+      if (dragId === null) return;
+      e.preventDefault();
+      const index = [...cardsEl.children]
+        .slice(0, [...cardsEl.children].indexOf(placeholder))
+        .filter(el => el.classList.contains("card") && !el.classList.contains("dragging")).length;
+      const id = dragId;
+      dragId = null;
+      placeholder.remove();
+      moveCard(id, l.id, index);
+      save(); render();
+    });
+
+    // カード追加フォーム
+    const form = document.createElement("form");
+    const input = document.createElement("input");
+    input.placeholder = "カードを追加";
+    const btn = document.createElement("button");
+    btn.textContent = "追加";
+    form.append(input, btn);
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      cards.push({ id: newId(), text, list: l.id });
+      save(); render();
+    });
+    listEl.appendChild(form);
+
+    board.appendChild(listEl);
+  }
+
+  // リスト追加
+  const addEl = document.createElement("div");
+  addEl.className = "list add";
+  const addForm = document.createElement("form");
+  addForm.style.marginTop = "0";
+  const addInput = document.createElement("input");
+  addInput.placeholder = "リストを追加";
+  const addBtn = document.createElement("button");
+  addBtn.textContent = "追加";
+  addForm.append(addInput, addBtn);
+  addForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const title = addInput.value.trim();
+    if (!title) return;
+    lists.push({ id: "l" + newId(), title });
+    save(); render();
+  });
+  addEl.appendChild(addForm);
+  board.appendChild(addEl);
+}
+
+// ---- エクスポート / インポート ----
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ version: 2, lists, cards }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  const d = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  a.href = URL.createObjectURL(blob);
+  a.download = `task-board-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", async () => {
+  const file = importFile.files[0];
+  importFile.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.cards)) throw new Error("形式が正しくありません");
+    // version 1 はカードのみ(リストは初期の3つ)、version 2 はリストも含む
+    const newLists = data.version === 2 ? data.lists : DEFAULT_LISTS;
+    if (!Array.isArray(newLists)) throw new Error("リストのデータが正しくありません");
+    const ids = new Set();
+    for (const l of newLists) {
+      if (!l || typeof l.id !== "string" || typeof l.title !== "string" || ids.has(l.id)) {
+        throw new Error("リストのデータが正しくありません");
+      }
+      ids.add(l.id);
+    }
+    const imported = data.cards.map(c => {
+      if (!c || typeof c.text !== "string" || !ids.has(c.list)) throw new Error("カードのデータが正しくありません");
+      return { id: newId(), text: c.text, list: c.list };
+    });
+    if (!confirm(`現在の内容を破棄して、${newLists.length}個のリスト、${imported.length}枚のカードを読み込みます。よろしいですか?`)) return;
+    lists = newLists.map(l => ({ id: l.id, title: l.title }));
+    cards = imported;
+    save(); render();
+  } catch (e) {
+    alert("インポートに失敗しました: " + e.message);
+  }
+});
+
+render();
+</script>
+</body>
+</html>
