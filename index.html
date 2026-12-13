@@ -48,9 +48,23 @@
   .card {
     background: #fff; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;
     box-shadow: 0 1px 0 rgba(9,30,66,.25); cursor: grab;
-    display: flex; justify-content: space-between; gap: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    border-left: 4px solid transparent;
   }
+  .card.p-high { border-left-color: #c9372c; }
+  .card.p-medium { border-left-color: #d98a00; }
+  .card.p-low { border-left-color: #4c9a2a; }
+  .card-main { display: flex; justify-content: space-between; gap: 8px; }
   .card span { flex: 1; word-break: break-word; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; }
+  .meta select, .meta input[type="date"] {
+    font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid #dfe1e6; border-radius: 4px;
+    background: #fafbfc; color: #6b778c; min-width: 0;
+  }
+  .meta select.set-high { color: #c9372c; border-color: #c9372c; font-weight: bold; }
+  .meta select.set-medium { color: #a86400; border-color: #d98a00; font-weight: bold; }
+  .meta select.set-low { color: #3b7a1f; border-color: #4c9a2a; font-weight: bold; }
+  .meta input[type="date"].set { color: #172b4d; }
   .card .btns { display: flex; gap: 2px; align-items: flex-start; }
   .card.dragging { opacity: .4; }
   .placeholder { height: 36px; border: 2px dashed #8590a2; border-radius: 6px; margin-bottom: 8px; }
@@ -61,6 +75,13 @@
     background: #0079bf; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer;
   }
   form button:hover { background: #026aa7; }
+  /* カード追加フォーム: 1段目=テキストと追加ボタン、2段目=優先度と期限 */
+  .card-form { flex-wrap: wrap; }
+  .card-form .break { flex-basis: 100%; height: 0; margin: -3px 0; }
+  .card-form select, .card-form input[type="date"] {
+    flex: 1 1 40%; min-width: 0; padding: 5px 4px; border: 1px solid #c1c7d0; border-radius: 4px;
+    font: inherit; font-size: 13px; background: #fff; color: #172b4d;
+  }
 </style>
 </head>
 <body>
@@ -82,13 +103,28 @@ const DEFAULT_LISTS = [
   { id: "done", title: "完了" },
 ];
 
+// 優先度(空=未設定)。値はデータに保存する文字列、label は画面に出す文字
+const PRIORITIES = [
+  { value: "", label: "優先度なし" },
+  { value: "high", label: "優先度:高" },
+  { value: "medium", label: "優先度:中" },
+  { value: "low", label: "優先度:低" },
+];
+const PRIORITY_VALUES = PRIORITIES.map(p => p.value).filter(Boolean);
+// 期限は「YYYY-MM-DD」(日付のみ)。実在しない日付は不正とする
+function isDate(s) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s);
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
+
 // プロトタイプ用のサンプル(保存データがない初回だけ入れる。本実装では入れない)
 const SAMPLE_CARDS = [
-  { id: 1, text: "牛乳と卵を買う", list: "todo" },
-  { id: 2, text: "要件定義書をレビューする", list: "todo" },
-  { id: 3, text: "画面のプロトタイプを作る", list: "doing" },
-  { id: 4, text: "ER図を描く", list: "done" },
-  { id: 5, text: "リストの構成を決める", list: "done" },
+  { id: 1, text: "牛乳と卵を買う", list: "todo", priority: "low", due: "2026-12-20" },
+  { id: 2, text: "要件定義書をレビューする", list: "todo", priority: "high", due: "2026-12-15" },
+  { id: 3, text: "画面のプロトタイプを作る", list: "doing", priority: "medium", due: null },
+  { id: 4, text: "ER図を描く", list: "done", priority: null, due: null },
+  { id: 5, text: "リストの構成を決める", list: "done", priority: null, due: "2026-12-10" },
 ];
 
 // ---- 状態の読み込み(旧形式=カード配列のみ、にも対応) ----
@@ -107,7 +143,12 @@ function normalize(lists, cards) {
   const ids = new Set(lists.map(l => l.id));
   return {
     lists: lists.map(l => ({ id: l.id, title: l.title })),
-    cards: cards.filter(c => ids.has(c.list)).map(c => ({ id: c.id, text: c.text, list: c.list })),
+    cards: cards.filter(c => ids.has(c.list)).map(c => ({
+      id: c.id, text: c.text, list: c.list,
+      // 旧データ(優先度と期限がない)や不正な値は、未設定にする
+      priority: PRIORITY_VALUES.includes(c.priority) ? c.priority : null,
+      due: isDate(c.due) ? c.due : null,
+    })),
   };
 }
 
@@ -170,6 +211,21 @@ function placePlaceholder(cardsEl, y) {
   else cardsEl.appendChild(placeholder);
 }
 
+// 優先度の選択欄を作る(selected: 選択済みの値。未設定は null)
+function prioSelect(selected) {
+  const sel = document.createElement("select");
+  sel.title = "優先度";
+  sel.setAttribute("aria-label", "優先度");
+  for (const p of PRIORITIES) {
+    const o = document.createElement("option");
+    o.value = p.value;
+    o.textContent = p.label;
+    sel.appendChild(o);
+  }
+  sel.value = selected || "";
+  return sel;
+}
+
 function render() {
   const board = document.getElementById("board");
   board.innerHTML = "";
@@ -204,7 +260,7 @@ function render() {
     cardsEl.className = "cards";
     for (const c of cards.filter(c => c.list === l.id)) {
       const el = document.createElement("div");
-      el.className = "card";
+      el.className = "card" + (c.priority ? " p-" + c.priority : "");
       el.draggable = true;
       el.addEventListener("dragstart", e => {
         dragId = c.id;
@@ -236,7 +292,29 @@ function render() {
       });
       btns.append(edit, del);
 
-      el.append(span, btns);
+      const main = document.createElement("div");
+      main.className = "card-main";
+      main.append(span, btns);
+
+      // 優先度と期限(カード上で直接変更する。変更するとすぐ保存)
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const prio = prioSelect(c.priority);
+      prio.className = c.priority ? "set-" + c.priority : "";
+      prio.addEventListener("change", () => { c.priority = prio.value || null; save(); render(); });
+      const due = document.createElement("input");
+      due.type = "date";
+      due.value = c.due || "";
+      due.title = "期限";
+      due.setAttribute("aria-label", "期限");
+      if (c.due) due.className = "set";
+      due.addEventListener("change", () => { c.due = due.value || null; save(); render(); });
+      meta.append(prio, due);
+      // 入力欄の操作中は、カードのドラッグが始まらないようにする
+      meta.addEventListener("mousedown", () => { el.draggable = false; });
+      meta.addEventListener("focusout", () => { el.draggable = true; });
+
+      el.append(main, meta);
       cardsEl.appendChild(el);
     }
     listEl.appendChild(cardsEl);
@@ -264,18 +342,26 @@ function render() {
       save(); render();
     });
 
-    // カード追加フォーム
+    // カード追加フォーム(優先度と期限は任意)
     const form = document.createElement("form");
+    form.className = "card-form";
     const input = document.createElement("input");
     input.placeholder = "カードを追加";
     const btn = document.createElement("button");
     btn.textContent = "追加";
-    form.append(input, btn);
+    const brk = document.createElement("div");
+    brk.className = "break";
+    const newPrio = prioSelect(null);
+    const newDue = document.createElement("input");
+    newDue.type = "date";
+    newDue.title = "期限";
+    newDue.setAttribute("aria-label", "期限");
+    form.append(input, btn, brk, newPrio, newDue);
     form.addEventListener("submit", e => {
       e.preventDefault();
       const text = input.value.trim();
       if (!text) return;
-      cards.push({ id: newId(), text, list: l.id });
+      cards.push({ id: newId(), text, list: l.id, priority: newPrio.value || null, due: newDue.value || null });
       save(); render();
     });
     listEl.appendChild(form);
@@ -306,7 +392,7 @@ function render() {
 
 // ---- エクスポート / インポート ----
 document.getElementById("exportBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ version: 2, lists, cards }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ version: 3, lists, cards }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   const d = new Date();
   const pad = n => String(n).padStart(2, "0");
@@ -325,8 +411,9 @@ importFile.addEventListener("change", async () => {
   try {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.cards)) throw new Error("形式が正しくありません");
-    // version 1 はカードのみ(リストは初期の3つ)、version 2 はリストも含む
-    const newLists = data.version === 2 ? data.lists : DEFAULT_LISTS;
+    // version 1 はカードのみ(リストは初期の3つ)、version 2 以降はリストも含む
+    // version 3 で、カードに優先度(priority)と期限(due)が加わった。どちらも無くてよい
+    const newLists = data.version >= 2 ? data.lists : DEFAULT_LISTS;
     if (!Array.isArray(newLists)) throw new Error("リストのデータが正しくありません");
     const ids = new Set();
     for (const l of newLists) {
@@ -337,7 +424,11 @@ importFile.addEventListener("change", async () => {
     }
     const imported = data.cards.map(c => {
       if (!c || typeof c.text !== "string" || !ids.has(c.list)) throw new Error("カードのデータが正しくありません");
-      return { id: newId(), text: c.text, list: c.list };
+      const priority = c.priority ?? null;
+      const due = c.due ?? null;
+      if (priority !== null && !PRIORITY_VALUES.includes(priority)) throw new Error("カードのデータが正しくありません");
+      if (due !== null && !isDate(due)) throw new Error("カードのデータが正しくありません");
+      return { id: newId(), text: c.text, list: c.list, priority, due };
     });
     if (!confirm(`現在の内容を破棄して、${newLists.length}個のリスト、${imported.length}枚のカードを読み込みます。よろしいですか?`)) return;
     lists = newLists.map(l => ({ id: l.id, title: l.title }));
