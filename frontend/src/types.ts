@@ -20,3 +20,10 @@ export interface ListInfo {
 export interface BoardList extends ListInfo {
   cards: Card[]
 }
+
+/** カード追加時の入力(優先度と期限は任意) */
+export interface NewCard {
+  text: string
+  priority: Priority | null
+  dueDate: string | null
+}
