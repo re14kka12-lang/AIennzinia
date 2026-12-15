@@ -24,7 +24,10 @@ case "$cmd" in
   *"git commit"*)
     branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
     if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
-      deny "main 上でのコミットは禁止。<type>/<issue番号>-<説明> のブランチを切ること"
+      deny "main 上でのコミットは禁止。feature/#<issue番号>-<短い説明> のブランチを切ること"
+    fi
+    if ! printf '%s' "$branch" | grep -Eq '^feature/#[0-9]+-[a-z0-9][a-z0-9-]*$'; then
+      deny "ブランチ名が規則違反: '$branch'。feature/#<issue番号>-<短い説明>(英小文字・数字・ハイフン)にすること"
     fi
     ;;
 esac

@@ -20,5 +20,5 @@ $env:DB_PASSWORD = "<.env の POSTGRES_PASSWORD>"
 
 ## 開発フロー
 
-Issue を作成 → `<type>/<issue番号>-<説明>` ブランチ → PR → Squash マージ。`main` への直接 push は禁止。
+Issue を作成 → `feature/#<issue番号>-<短い説明>` ブランチ → PR → Squash マージ。`main` への直接 push は禁止。
 詳細は [CLAUDE.md](CLAUDE.md) を参照。
