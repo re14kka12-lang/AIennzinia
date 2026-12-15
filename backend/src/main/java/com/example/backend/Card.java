@@ -1,10 +1,14 @@
 package com.example.backend;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /** cards テーブル(タスク)。 */
@@ -13,6 +17,7 @@ import jakarta.persistence.Table;
 public class Card {
 
 	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Integer id;
 
 	@Column(name = "list_id", nullable = false)
@@ -29,7 +34,24 @@ public class Card {
 	@Column(name = "due_date")
 	private LocalDate dueDate;
 
+	// 作成時は DB の既定値(now())が入る。更新時だけアプリ側で更新する
+	@Column(name = "updated_at", insertable = false)
+	private OffsetDateTime updatedAt;
+
 	protected Card() {
+	}
+
+	public Card(int listId, String text, int position, String priority, LocalDate dueDate) {
+		this.listId = listId;
+		this.text = text;
+		this.position = position;
+		this.priority = priority;
+		this.dueDate = dueDate;
+	}
+
+	@PreUpdate
+	void touch() {
+		updatedAt = OffsetDateTime.now();
 	}
 
 	public Integer getId() {
@@ -54,6 +76,11 @@ public class Card {
 
 	public LocalDate getDueDate() {
 		return dueDate;
+	}
+
+	public void moveTo(int listId, int position) {
+		this.listId = listId;
+		this.position = position;
 	}
 
 }

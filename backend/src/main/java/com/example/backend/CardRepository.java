@@ -25,4 +25,9 @@ public interface CardRepository extends JpaRepository<Card, Integer> {
 			""")
 	List<Card> search(@Param("pattern") String pattern);
 
+	List<Card> findByListIdOrderByPositionAsc(Integer listId);
+
+	@Query("select coalesce(max(c.position), 0) from Card c where c.listId = :listId")
+	int maxPosition(@Param("listId") Integer listId);
+
 }
