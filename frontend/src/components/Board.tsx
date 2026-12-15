@@ -15,7 +15,7 @@ import { useRef, useState } from 'react'
 import { findCard, moveCardLocal, parseDndId } from '../boardOps'
 import type { BoardList, Card, NewCard } from '../types'
 import AddListForm from './AddListForm'
-import CardItem from './CardItem'
+import CardItem, { type CardPatch } from './CardItem'
 import ListColumn from './ListColumn'
 
 interface Props {
@@ -24,13 +24,15 @@ interface Props {
   editable: boolean
   onAddList: (title: string) => Promise<boolean>
   onAddCard: (listId: number, card: NewCard) => Promise<boolean>
+  onUpdateCard: (card: Card, patch: CardPatch) => void
+  onDeleteCard: (card: Card) => void
   /** 画面上のボードを書き換える(ドラッグ中の見た目) */
   onChange: (change: (lists: BoardList[]) => BoardList[]) => void
   /** ドロップが確定した。position は 1 始まり */
   onMove: (cardId: number, listId: number, position: number) => void
 }
 
-export default function Board({ lists, editable, onAddList, onAddCard, onChange, onMove }: Props) {
+export default function Board({ lists, editable, onAddList, onAddCard, onUpdateCard, onDeleteCard, onChange, onMove }: Props) {
   const [active, setActive] = useState<Card | null>(null)
   const start = useRef<{ listId: number; index: number } | null>(null)
 
@@ -106,7 +108,14 @@ export default function Board({ lists, editable, onAddList, onAddCard, onChange,
     >
       <div className="flex gap-3 overflow-x-auto px-6 pb-6">
         {lists.map((list) => (
-          <ListColumn key={list.id} list={list} editable={editable} onAddCard={onAddCard} />
+          <ListColumn
+            key={list.id}
+            list={list}
+            editable={editable}
+            onAddCard={onAddCard}
+            onUpdateCard={onUpdateCard}
+            onDeleteCard={onDeleteCard}
+          />
         ))}
         {editable && <AddListForm onAdd={onAddList} />}
       </div>

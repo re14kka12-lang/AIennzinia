@@ -6,7 +6,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
-function send<T>(method: 'POST' | 'PATCH', url: string, body: unknown): Promise<T> {
+function send<T>(method: 'POST' | 'PATCH' | 'PUT', url: string, body: unknown): Promise<T> {
   return request<T>(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -37,4 +37,13 @@ export function addTask(listId: number, card: NewCard): Promise<Card> {
 /** position は 1 始まり */
 export function moveTask(id: number, listId: number, position: number): Promise<Card> {
   return send<Card>('PATCH', `/api/tasks/${id}/move`, { listId, position })
+}
+
+export function updateTask(id: number, card: NewCard): Promise<Card> {
+  return send<Card>('PUT', `/api/tasks/${id}`, card)
+}
+
+export async function deleteTask(id: number): Promise<void> {
+  const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`/api/tasks/${id}: HTTP ${res.status}`)
 }

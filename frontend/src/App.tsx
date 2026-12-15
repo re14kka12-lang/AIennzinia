@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { addList, addTask, moveTask } from './api/client'
+import { addList, addTask, deleteTask, moveTask, updateTask } from './api/client'
 import Board from './components/Board'
 import ErrorBanner from './components/ErrorBanner'
 import Header from './components/Header'
 import { useBoard } from './hooks/useBoard'
-import type { NewCard } from './types'
+import type { CardPatch } from './components/CardItem'
+import type { Card, NewCard } from './types'
 
 const LOAD_ERROR = 'データを読み込めませんでした。サーバーが起動しているか確認してください'
 const SAVE_ERROR = '保存できませんでした。サーバーが起動しているか確認してください'
@@ -50,6 +51,18 @@ export default function App() {
     moveTask(cardId, listId, position).catch(failed)
   }
 
+  /** 画面にすぐ反映して、保存する(優先度と期限は、変更するとすぐ保存される) */
+  function onUpdateCard(card: Card, patch: CardPatch) {
+    const next = { ...card, ...patch }
+    update((ls) => ls.map((l) => ({ ...l, cards: l.cards.map((c) => (c.id === card.id ? next : c)) })))
+    updateTask(card.id, { text: next.text, priority: next.priority, dueDate: next.dueDate }).catch(failed)
+  }
+
+  function onDeleteCard(card: Card) {
+    update((ls) => ls.map((l) => ({ ...l, cards: l.cards.filter((c) => c.id !== card.id) })))
+    deleteTask(card.id).catch(failed)
+  }
+
   const message = error ? LOAD_ERROR : saveError ? SAVE_ERROR : null
 
   return (
@@ -72,6 +85,8 @@ export default function App() {
         editable={editable}
         onAddList={onAddList}
         onAddCard={onAddCard}
+        onUpdateCard={onUpdateCard}
+        onDeleteCard={onDeleteCard}
         onChange={update}
         onMove={onMove}
       />
