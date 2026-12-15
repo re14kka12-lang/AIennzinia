@@ -41,5 +41,11 @@ export function useBoard(keyword: string) {
   // 読み込み中は直前のボードを表示したままにして、ちらつきを防ぐ
   const lists = !loading && !result.error ? result.lists : lastLists
 
-  return { lists, loading, error, reload: () => setReloadCount((n) => n + 1) }
+  /** 画面上のボードを(サーバーの応答を待たずに)書き換える */
+  function update(change: (lists: BoardList[]) => BoardList[]) {
+    setResult((r) => (r && !r.error ? { ...r, lists: change(r.lists) } : r))
+    setLastLists(change)
+  }
+
+  return { lists, loading, error, reload: () => setReloadCount((n) => n + 1), update }
 }

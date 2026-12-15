@@ -1,18 +1,36 @@
-import type { BoardList } from '../types'
-import CardItem from './CardItem'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { useDroppable } from '@dnd-kit/core'
+import { cardDndId, listDndId } from '../boardOps'
+import type { BoardList, NewCard } from '../types'
+import AddCardForm from './AddCardForm'
+import SortableCard from './SortableCard'
 
-export default function ListColumn({ list }: { list: BoardList }) {
+interface Props {
+  list: BoardList
+  editable: boolean
+  onAddCard: (listId: number, card: NewCard) => Promise<boolean>
+}
+
+export default function ListColumn({ list, editable, onAddCard }: Props) {
+  // カードのないリストにも、ドロップできるようにする
+  const { setNodeRef, isOver } = useDroppable({ id: listDndId(list.id), disabled: !editable })
   return (
-    <section className="w-70 shrink-0 self-start rounded-lg bg-slate-200 p-2">
+    <section
+      ref={setNodeRef}
+      className={`w-70 shrink-0 self-start rounded-lg p-2 ${isOver ? 'bg-slate-300' : 'bg-slate-200'}`}
+    >
       <h2 className="flex items-baseline justify-between px-1 pb-2 font-semibold">
         <span>{list.title}</span>
         <span className="text-xs font-normal text-slate-500">{list.cards.length}</span>
       </h2>
-      <ul className="flex flex-col gap-2">
-        {list.cards.map((card) => (
-          <CardItem key={card.id} card={card} />
-        ))}
-      </ul>
+      <SortableContext items={list.cards.map((c) => cardDndId(c.id))} strategy={verticalListSortingStrategy}>
+        <ul className="flex min-h-2 flex-col gap-2">
+          {list.cards.map((card) => (
+            <SortableCard key={card.id} card={card} draggable={editable} />
+          ))}
+        </ul>
+      </SortableContext>
+      {editable && <AddCardForm onAdd={(card) => onAddCard(list.id, card)} />}
     </section>
   )
 }
