@@ -2,6 +2,12 @@
 # 使い方: powershell -NoProfile -ExecutionPolicy Bypass -File free-port.ps1 8080
 param([Parameter(Mandatory = $true)][int]$Port)
 
+# 停止してよいのは開発サーバーのポートだけ。5432(DB の Docker)などは拒否する
+$allowed = @(8080, 5173)
+if ($Port -notin $allowed) {
+  Write-Error "port ${Port}: refused (allowed: $($allowed -join ', '))"; exit 2
+}
+
 $pids = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue |
   Select-Object -ExpandProperty OwningProcess -Unique
 
