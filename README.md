@@ -17,3 +17,8 @@ $env:DB_PASSWORD = "<.env の POSTGRES_PASSWORD>"
 - 起動時に Flyway がテーブルを作る
 - `http://127.0.0.1:8080/api/ping/db` で DB への接続を確認できる
 - DB なしで起動するときは `--spring.profiles.active=nodb`
+
+## 開発フロー
+
+Issue を作成 → `<type>/<issue番号>-<説明>` ブランチ → PR → Squash マージ。`main` への直接 push は禁止。
+詳細は [CLAUDE.md](CLAUDE.md) を参照。
