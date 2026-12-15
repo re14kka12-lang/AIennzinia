@@ -1,23 +1,33 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useState } from 'react'
 import { cardDndId } from '../boardOps'
 import type { Card } from '../types'
-import CardItem from './CardItem'
+import CardItem, { type CardPatch } from './CardItem'
 
-export default function SortableCard({ card, draggable }: { card: Card; draggable: boolean }) {
+interface Props {
+  card: Card
+  draggable: boolean
+  onUpdate: (card: Card, patch: CardPatch) => void
+  onDelete: (card: Card) => void
+}
+
+export default function SortableCard({ card, draggable, onUpdate, onDelete }: Props) {
+  const [editing, setEditing] = useState(false)
+  const canDrag = draggable && !editing // 編集中はドラッグできない
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: cardDndId(card.id),
-    disabled: !draggable,
+    disabled: !canDrag,
   })
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`${draggable ? 'cursor-grab' : ''} ${isDragging ? 'opacity-40' : ''}`}
+      className={`${canDrag ? 'cursor-grab' : ''} ${isDragging ? 'opacity-40' : ''}`}
       {...attributes}
       {...listeners}
     >
-      <CardItem card={card} />
+      <CardItem card={card} onUpdate={onUpdate} onDelete={onDelete} onEditingChange={setEditing} />
     </li>
   )
 }
