@@ -36,8 +36,7 @@ public class BoardService {
 	/** カードを listId のリストの position(1 始まり)へ移動する。範囲外は末尾にする。 */
 	@Transactional
 	public Card moveCard(int cardId, int listId, int position) {
-		Card card = cards.findById(cardId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードがありません"));
+		Card card = findCard(cardId);
 		requireList(listId);
 		int sourceListId = card.getListId();
 
@@ -52,6 +51,30 @@ public class BoardService {
 			renumber(source, sourceListId);
 		}
 		return card;
+	}
+
+	/** カードの内容(テキスト、優先度、期限)を更新する。優先度と期限は null で解除する。 */
+	@Transactional
+	public Card updateCard(int cardId, String text, String priority, LocalDate dueDate) {
+		Card card = findCard(cardId);
+		card.update(text, priority, dueDate);
+		return card;
+	}
+
+	/** カードを削除し、同じリストの残りの position を詰め直す。 */
+	@Transactional
+	public void deleteCard(int cardId) {
+		Card card = findCard(cardId);
+		int listId = card.getListId();
+		cards.delete(card);
+		List<Card> rest = new ArrayList<>(cards.findByListIdOrderByPositionAsc(listId));
+		rest.removeIf(c -> c.getId().equals(cardId));
+		renumber(rest, listId);
+	}
+
+	private Card findCard(int cardId) {
+		return cards.findById(cardId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードがありません"));
 	}
 
 	private void renumber(List<Card> ordered, int listId) {

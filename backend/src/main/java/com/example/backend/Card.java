@@ -78,6 +78,12 @@ public class Card {
 		return dueDate;
 	}
 
+	public void update(String text, String priority, LocalDate dueDate) {
+		this.text = text;
+		this.priority = priority;
+		this.dueDate = dueDate;
+	}
+
 	public void moveTo(int listId, int position) {
 		this.listId = listId;
 		this.position = position;
