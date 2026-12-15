@@ -1,1 +1,5 @@
 .env
+
+# 開発サーバーのログ(/dev-servers スキルの出力)
+.backend.log
+.frontend.log
