@@ -47,3 +47,18 @@ export async function deleteTask(id: number): Promise<void> {
   const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
   if (!res.ok) throw new Error(`/api/tasks/${id}: HTTP ${res.status}`)
 }
+
+/** ユーザー名が既に使われているとき(HTTP 409) */
+export class DuplicateUsernameError extends Error {}
+
+/** ユーザーを登録する。パスワードは保存せず、バックエンドでハッシュ化される */
+export async function registerUser(username: string, password: string): Promise<{ id: number; username: string }> {
+  const res = await fetch('/api/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  if (res.status === 409) throw new DuplicateUsernameError('そのユーザー名は使われています')
+  if (!res.ok) throw new Error(`/api/users: HTTP ${res.status}`)
+  return (await res.json()) as { id: number; username: string }
+}
