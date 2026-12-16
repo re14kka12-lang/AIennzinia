@@ -27,3 +27,6 @@ export interface NewCard {
   priority: Priority | null
   dueDate: string | null
 }
+
+/** リストの並び。manual は保存されている順番、due は期限が近い順、priority は優先度が高い順 */
+export type SortMode = 'manual' | 'due' | 'priority'
