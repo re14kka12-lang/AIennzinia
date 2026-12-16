@@ -12,8 +12,8 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
-import { findCard, moveCardLocal, parseDndId } from '../boardOps'
-import type { BoardList, Card, NewCard } from '../types'
+import { findCard, moveCardLocal, parseDndId, sortCards } from '../boardOps'
+import type { BoardList, Card, NewCard, SortMode } from '../types'
 import AddListForm from './AddListForm'
 import CardItem, { type CardPatch } from './CardItem'
 import ListColumn from './ListColumn'
@@ -30,11 +30,31 @@ interface Props {
   onChange: (change: (lists: BoardList[]) => BoardList[]) => void
   /** ドロップが確定した。position は 1 始まり */
   onMove: (cardId: number, listId: number, position: number) => void
+  modeOf: (listId: number) => SortMode
+  onSortChange: (listId: number, mode: SortMode) => void
+  /** 期限順・優先度順のリスト内で並び替えた。表示中の順番(カードの id)を、手動順として保存する */
+  onReorder: (listId: number, cardIds: number[]) => void
 }
 
-export default function Board({ lists, editable, onAddList, onAddCard, onUpdateCard, onDeleteCard, onChange, onMove }: Props) {
+export default function Board({
+  lists: stored,
+  editable,
+  onAddList,
+  onAddCard,
+  onUpdateCard,
+  onDeleteCard,
+  onChange,
+  onMove,
+  modeOf,
+  onSortChange,
+  onReorder,
+}: Props) {
   const [active, setActive] = useState<Card | null>(null)
-  const start = useRef<{ listId: number; index: number } | null>(null)
+  // index は表示中の位置、storedIndex は保存されている順番での位置(ドラッグの取り消しで戻すのに使う)
+  const start = useRef<{ listId: number; index: number; storedIndex: number } | null>(null)
+
+  // 画面に出す並び。ドラッグの判定は、この並びを基準にする
+  const lists = stored.map((l) => ({ ...l, cards: sortCards(l.cards, modeOf(l.id)) }))
 
   const sensors = useSensors(
     // 少し動かしてからドラッグにする(クリックやフォーム操作を邪魔しない)
@@ -46,7 +66,11 @@ export default function Board({ lists, editable, onAddList, onAddCard, onUpdateC
     const id = parseDndId(e.active.id)
     const found = id && findCard(lists, id.id)
     if (!found) return
-    start.current = { listId: found.listId, index: found.index }
+    start.current = {
+      listId: found.listId,
+      index: found.index,
+      storedIndex: findCard(stored, id.id)?.index ?? found.index,
+    }
     setActive(found.card)
   }
 
@@ -64,7 +88,9 @@ export default function Board({ lists, editable, onAddList, onAddCard, onUpdateC
     } else {
       const over = findCard(lists, o.id)
       if (!over || over.listId === from.listId) return
-      onChange((ls) => moveCardLocal(ls, a.id, over.listId, over.index))
+      // 期限順・優先度順のリストには、並びのルールで位置が決まるので、末尾に入れる
+      const index = modeOf(over.listId) === 'manual' ? over.index : Infinity
+      onChange((ls) => moveCardLocal(ls, a.id, over.listId, index))
     }
   }
 
@@ -77,16 +103,30 @@ export default function Board({ lists, editable, onAddList, onAddCard, onUpdateC
     if (!a || !from) return
     let now = findCard(lists, a.id)
     if (!now) return
+    const sorted = modeOf(now.listId) !== 'manual'
     // 同じリスト内の並び替え
     if (o?.kind === 'card' && o.id !== a.id) {
       const over = findCard(lists, o.id)
       if (over && over.listId === now.listId && over.index !== now.index) {
-        onChange((ls) => moveCardLocal(ls, a.id, over.listId, over.index))
-        now = { ...now, index: over.index }
+        if (!sorted) {
+          onChange((ls) => moveCardLocal(ls, a.id, over.listId, over.index))
+          now = { ...now, index: over.index }
+        } else if (from.listId === now.listId) {
+          // 期限順・優先度順のリスト内で動かした: 表示中の順番を、手動順として確定する
+          const listId = now.listId
+          const ids = (lists.find((l) => l.id === listId)?.cards ?? []).map((c) => c.id)
+          ids.splice(now.index, 1)
+          ids.splice(over.index, 0, a.id)
+          onReorder(listId, ids)
+          return
+        }
+        // 別のリストから来たカードは、並びのルールで位置が決まる
       }
     }
-    if (now.listId === from.listId && now.index === from.index) return
-    onMove(a.id, now.listId, now.index + 1)
+    if (now.listId === from.listId && (sorted || now.index === from.index)) return
+    // 期限順・優先度順のリストへは、末尾に保存する(表示は並びのルールで決まる)
+    const position = sorted ? (findCard(stored, a.id)?.index ?? now.index) + 1 : now.index + 1
+    onMove(a.id, now.listId, position)
   }
 
   function onDragCancel() {
@@ -94,7 +134,7 @@ export default function Board({ lists, editable, onAddList, onAddCard, onUpdateC
     const from = start.current
     start.current = null
     setActive(null)
-    if (from && active) onChange((ls) => moveCardLocal(ls, active.id, from.listId, from.index))
+    if (from && active) onChange((ls) => moveCardLocal(ls, active.id, from.listId, from.storedIndex))
   }
 
   return (
@@ -112,6 +152,8 @@ export default function Board({ lists, editable, onAddList, onAddCard, onUpdateC
             key={list.id}
             list={list}
             editable={editable}
+            sortMode={modeOf(list.id)}
+            onSortChange={(mode) => onSortChange(list.id, mode)}
             onAddCard={onAddCard}
             onUpdateCard={onUpdateCard}
             onDeleteCard={onDeleteCard}

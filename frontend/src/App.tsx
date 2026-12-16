@@ -5,6 +5,7 @@ import ErrorBanner from './components/ErrorBanner'
 import Header from './components/Header'
 import RegisterForm from './components/RegisterForm'
 import { useBoard } from './hooks/useBoard'
+import { useSortModes } from './hooks/useSortModes'
 import type { CardPatch } from './components/CardItem'
 import type { Card, NewCard } from './types'
 
@@ -14,6 +15,7 @@ const SAVE_ERROR = '保存できませんでした。サーバーが起動して
 export default function App() {
   const [keyword, setKeyword] = useState('')
   const { lists, loading, error, reload, update } = useBoard(keyword)
+  const { modeOf, setMode } = useSortModes()
   const [saveError, setSaveError] = useState(false)
   const [registering, setRegistering] = useState(false)
 
@@ -51,6 +53,29 @@ export default function App() {
 
   function onMove(cardId: number, listId: number, position: number) {
     moveTask(cardId, listId, position).catch(failed)
+  }
+
+  /**
+   * 期限順・優先度順のリスト内で並び替えた。表示中の順番を、そのリストの手動順にして保存する。
+   * 保存は、保存済みの順番と違う位置から後ろのカードを、順に移動して行う。
+   */
+  function onReorder(listId: number, ids: number[]) {
+    const list = lists.find((l) => l.id === listId)
+    if (!list) return
+    const before = list.cards.map((c) => c.id)
+    setMode(listId, 'manual')
+    update((ls) =>
+      ls.map((l) => {
+        if (l.id !== listId) return l
+        const byId = new Map(l.cards.map((c) => [c.id, c]))
+        return { ...l, cards: ids.flatMap((id) => byId.get(id) ?? []) }
+      }),
+    )
+    const first = ids.findIndex((id, i) => id !== before[i])
+    if (first < 0) return
+    void (async () => {
+      for (let i = first; i < ids.length; i++) await moveTask(ids[i], listId, i + 1)
+    })().catch(failed)
   }
 
   /** 画面にすぐ反映して、保存する(優先度と期限は、変更するとすぐ保存される) */
@@ -92,6 +117,9 @@ export default function App() {
         onDeleteCard={onDeleteCard}
         onChange={update}
         onMove={onMove}
+        modeOf={modeOf}
+        onSortChange={setMode}
+        onReorder={onReorder}
       />
     </>
   )
