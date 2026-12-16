@@ -22,6 +22,7 @@
 | F-11 | リスト名変更 | 未実装 |
 | F-12 | リスト削除 | 未実装 |
 | F-13 | 期限と優先度 | 実装済み |
+| F-14 | ユーザー登録(登録のみ。ログインとユーザー別のボードはなし) | 実装済み |
 
 ## 技術スタック
 
@@ -108,8 +109,9 @@ npm run dev
 | `PUT /api/tasks/{id}` | カードの更新(テキスト、優先度、期限) |
 | `DELETE /api/tasks/{id}` | カードの削除 |
 | `PATCH /api/tasks/{id}/move` | カードの移動(リストと順番の変更) |
+| `POST /api/users` | ユーザー登録(ユーザー名とパスワード。重複は 409) |
 
-リクエストとレスポンスの詳細は、[backend/src/main/java/com/example/backend/TaskController.java](backend/src/main/java/com/example/backend/TaskController.java) を参照。
+リクエストとレスポンスの詳細は、[TaskController.java](backend/src/main/java/com/example/backend/TaskController.java)、[UserController.java](backend/src/main/java/com/example/backend/UserController.java) を参照。
 
 ## ドキュメント
 

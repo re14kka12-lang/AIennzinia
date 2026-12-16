@@ -3,6 +3,7 @@ import { addList, addTask, deleteTask, moveTask, updateTask } from './api/client
 import Board from './components/Board'
 import ErrorBanner from './components/ErrorBanner'
 import Header from './components/Header'
+import RegisterForm from './components/RegisterForm'
 import { useBoard } from './hooks/useBoard'
 import type { CardPatch } from './components/CardItem'
 import type { Card, NewCard } from './types'
@@ -14,6 +15,7 @@ export default function App() {
   const [keyword, setKeyword] = useState('')
   const { lists, loading, error, reload, update } = useBoard(keyword)
   const [saveError, setSaveError] = useState(false)
+  const [registering, setRegistering] = useState(false)
 
   // 絞り込み中は一部のカードしか見えず、順番がずれるため、追加と移動はできない
   const editable = keyword === '' && !error
@@ -67,7 +69,8 @@ export default function App() {
 
   return (
     <>
-      <Header onSearch={setKeyword} />
+      <Header onSearch={setKeyword} onRegister={() => setRegistering(true)} />
+      {registering && <RegisterForm onClose={() => setRegistering(false)} />}
       {message && (
         <ErrorBanner
           message={message}

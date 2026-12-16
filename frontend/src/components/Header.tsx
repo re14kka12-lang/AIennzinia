@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 
 interface Props {
   onSearch: (keyword: string) => void
+  onRegister: () => void
 }
 
-export default function Header({ onSearch }: Props) {
+export default function Header({ onSearch, onRegister }: Props) {
   const [input, setInput] = useState('')
 
   // 入力が止まってから 300ms 後に検索する
@@ -38,6 +39,14 @@ export default function Header({ onSearch }: Props) {
           </button>
         )}
       </div>
+      <button
+        type="button"
+        onClick={onRegister}
+        title="ユーザーを登録する"
+        className="rounded bg-white/25 px-3 py-1.5 text-sm text-white hover:bg-white/40"
+      >
+        ユーザー登録
+      </button>
     </header>
   )
 }
