@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
 import type { Card, Priority } from '../types'
 
 const PRIORITY: Record<Priority, { label: string; band: string; text: string }> = {
@@ -25,9 +25,15 @@ const stop = (e: SyntheticEvent) => e.stopPropagation()
 export default function CardItem({ card, onUpdate, onDelete, onEditingChange }: Props) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
   const cancelled = useRef(false)
   const active = useRef(false) // 確定と blur が重なっても、1 回だけ処理する
   const p = card.priority ? PRIORITY[card.priority] : null
+
+  // 編集を始めたら、入力欄にフォーカスを移す(利用者が編集を始めた操作の直後だけで、画面を開いたときではない)
+  useEffect(() => {
+    if (editing) inputRef.current?.focus()
+  }, [editing])
 
   function startEdit() {
     cancelled.current = false
@@ -63,7 +69,7 @@ export default function CardItem({ card, onUpdate, onDelete, onEditingChange }: 
       <div className="flex items-start gap-1">
         {editing ? (
           <input
-            autoFocus
+            ref={inputRef}
             value={draft}
             maxLength={500}
             aria-label="カードのテキスト"
@@ -73,6 +79,8 @@ export default function CardItem({ card, onUpdate, onDelete, onEditingChange }: 
             className="min-w-0 flex-1 rounded border-2 border-sky-500 px-1 text-sm outline-none"
           />
         ) : (
+          // ダブルクリックでの編集は、仕様(F-08)。キーボードでは、隣の「編集」ボタンから同じ編集ができる
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
           <p
             className="min-w-0 flex-1 break-words text-sm"
             onDoubleClick={onUpdate ? startEdit : undefined}
@@ -106,8 +114,11 @@ export default function CardItem({ card, onUpdate, onDelete, onEditingChange }: 
         )}
       </div>
       {onUpdate ? (
-        <div className="mt-1 flex gap-1 text-xs" onPointerDown={stop} onKeyDown={stop}>
+        <div className="mt-1 flex gap-1 text-xs">
+          {/* 選択欄と日付欄の操作が、ドラッグの開始と見なされないようにする */}
           <select
+            onPointerDown={stop}
+            onKeyDown={stop}
             value={card.priority ?? ''}
             aria-label="優先度"
             title="優先度"
@@ -121,6 +132,8 @@ export default function CardItem({ card, onUpdate, onDelete, onEditingChange }: 
           </select>
           <input
             type="date"
+            onPointerDown={stop}
+            onKeyDown={stop}
             value={card.dueDate ?? ''}
             aria-label="期限"
             title="期限"

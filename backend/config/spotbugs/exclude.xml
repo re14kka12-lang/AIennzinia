@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- JPA エンティティと Spring の注入による誤検知を除く -->
+<FindBugsFilter>
+	<Match>
+		<!-- エンティティの id などは、JPA(リフレクション)が設定する -->
+		<Bug pattern="UWF_UNWRITTEN_FIELD,NP_UNWRITTEN_FIELD,UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR"/>
+	</Match>
+	<Match>
+		<!-- Spring が管理する Bean に、他の Bean を渡すのは意図どおり -->
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+</FindBugsFilter>

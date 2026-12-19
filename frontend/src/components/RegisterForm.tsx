@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useRef, useState, type SyntheticEvent } from 'react'
 import { DuplicateUsernameError, registerUser } from '../api/client'
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,30}$/
@@ -19,18 +19,13 @@ export default function RegisterForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const firstInput = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    firstInput.current?.focus()
-  }, [])
-
-  // Esc で閉じる
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // <dialog> を showModal() で開くと、背面の操作の無効化、フォーカスの閉じ込め、Esc で閉じる動作をブラウザが行う。
+  // 開いた直後は、最初の入力欄(ユーザー名)にフォーカスが当たる
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const openDialog = (el: HTMLDialogElement | null) => {
+    dialogRef.current = el
+    if (el && !el.open) el.showModal()
+  }
 
   async function submit(e: SyntheticEvent) {
     e.preventDefault()
@@ -63,22 +58,23 @@ export default function RegisterForm({ onClose }: { onClose: () => void }) {
   const inputClass = 'w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <form
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="register-title"
-        className="w-96 max-w-[90vw] space-y-3 rounded-lg bg-white p-5 shadow-xl"
-      >
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog
+      ref={openDialog}
+      aria-labelledby="register-title"
+      // Esc と close() で閉じたときに、親に知らせる
+      onClose={onClose}
+      // 背景(::backdrop)をクリックすると、イベントの対象は dialog 自身になる。キーボードでは Esc で閉じられる
+      onClick={(e) => e.target === e.currentTarget && dialogRef.current?.close()}
+      className="m-auto w-96 max-w-[90vw] rounded-lg bg-white p-5 shadow-xl backdrop:bg-black/40"
+    >
+      <form onSubmit={submit} className="space-y-3">
         <h2 id="register-title" className="text-lg font-bold text-slate-800">
           ユーザー登録
         </h2>
         <label className="block text-sm text-slate-700">
           ユーザー名(半角英数字、_、-、3〜30 文字)
           <input
-            ref={firstInput}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             maxLength={30}
@@ -113,13 +109,13 @@ export default function RegisterForm({ onClose }: { onClose: () => void }) {
             {error}
           </p>
         )}
-        {done && (
-          <p role="status" className="rounded bg-green-100 px-3 py-2 text-sm text-green-800">
-            {done}
-          </p>
-        )}
+        {done && <output className="block rounded bg-green-100 px-3 py-2 text-sm text-green-800">{done}</output>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="rounded px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+          >
             閉じる
           </button>
           <button
@@ -131,6 +127,6 @@ export default function RegisterForm({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   )
 }

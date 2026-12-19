@@ -42,7 +42,7 @@ export default function ListColumn({ list, editable, sortMode, onSortChange, onA
         </select>
         <span className="text-xs text-slate-500">{list.cards.length}</span>
       </div>
-      <SortableContext items={list.cards.map((c) => cardDndId(c.id))} strategy={verticalListSortingStrategy}>
+      <SortableContext id={listDndId(list.id)} items={list.cards.map((c) => cardDndId(c.id))} strategy={verticalListSortingStrategy}>
         <ul className="flex min-h-2 flex-col gap-2">
           {list.cards.map((card) => (
             <SortableCard

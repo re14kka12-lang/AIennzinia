@@ -18,7 +18,7 @@ class TaskControllerTest {
 
 	@Test
 	void keywordが長すぎると400() {
-		TaskController controller = new TaskController(null, null, null);
+		TaskController controller = new TaskController(null);
 		String tooLong = "a".repeat(TaskController.MAX_KEYWORD_LENGTH + 1);
 		ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> controller.tasks(tooLong));
 		assertEquals(400, e.getStatusCode().value());
