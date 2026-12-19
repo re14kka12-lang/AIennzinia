@@ -94,6 +94,7 @@ npm run dev
 | フロントエンドのビルド | `cd frontend; npm run build` |
 | フロントエンドの静的解析 | `cd frontend; npm run lint` |
 | バックエンドのテスト | `cd backend; .\gradlew.bat test` |
+| バックエンドの静的解析とテスト(Checkstyle、SpotBugs) | `cd backend; .\gradlew.bat check` |
 
 ## API 一覧
 
