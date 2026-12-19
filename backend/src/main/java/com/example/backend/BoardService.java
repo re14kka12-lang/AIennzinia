@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** ボードの書き込み(追加、移動)。position の更新は 1 つのトランザクションでまとめて行う。 */
+/** ボードの読み取りと書き込み(追加、移動、更新、削除)。position の更新は 1 つのトランザクションでまとめて行う。 */
 @Service
 public class BoardService {
 
@@ -22,13 +22,24 @@ public class BoardService {
 		this.cards = cards;
 	}
 
+	@Transactional(readOnly = true)
+	public List<TaskList> findLists() {
+		return lists.findAllByOrderByPositionAsc();
+	}
+
+	/** pattern は LIKE 用にエスケープ済みの検索語。null なら全件を返す。 */
+	@Transactional(readOnly = true)
+	public List<Card> findCards(String pattern) {
+		return pattern == null ? cards.findAllOrdered() : cards.search(pattern);
+	}
+
 	@Transactional
 	public TaskList addList(String title) {
 		return lists.save(new TaskList(title, lists.maxPosition() + 1));
 	}
 
 	@Transactional
-	public Card addCard(int listId, String text, String priority, LocalDate dueDate) {
+	public Card addCard(int listId, String text, Priority priority, LocalDate dueDate) {
 		requireList(listId);
 		return cards.save(new Card(listId, text, cards.maxPosition(listId) + 1, priority, dueDate));
 	}
@@ -55,7 +66,7 @@ public class BoardService {
 
 	/** カードの内容(テキスト、優先度、期限)を更新する。優先度と期限は null で解除する。 */
 	@Transactional
-	public Card updateCard(int cardId, String text, String priority, LocalDate dueDate) {
+	public Card updateCard(int cardId, String text, Priority priority, LocalDate dueDate) {
 		Card card = findCard(cardId);
 		card.update(text, priority, dueDate);
 		return card;

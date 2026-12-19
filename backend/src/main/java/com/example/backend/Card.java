@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -29,7 +30,8 @@ public class Card {
 	@Column(nullable = false)
 	private Integer position;
 
-	private String priority;
+	@Convert(converter = PriorityConverter.class)
+	private Priority priority;
 
 	@Column(name = "due_date")
 	private LocalDate dueDate;
@@ -41,7 +43,7 @@ public class Card {
 	protected Card() {
 	}
 
-	public Card(int listId, String text, int position, String priority, LocalDate dueDate) {
+	public Card(int listId, String text, int position, Priority priority, LocalDate dueDate) {
 		this.listId = listId;
 		this.text = text;
 		this.position = position;
@@ -70,7 +72,7 @@ public class Card {
 		return position;
 	}
 
-	public String getPriority() {
+	public Priority getPriority() {
 		return priority;
 	}
 
@@ -78,7 +80,7 @@ public class Card {
 		return dueDate;
 	}
 
-	public void update(String text, String priority, LocalDate dueDate) {
+	public void update(String text, Priority priority, LocalDate dueDate) {
 		this.text = text;
 		this.priority = priority;
 		this.dueDate = dueDate;
