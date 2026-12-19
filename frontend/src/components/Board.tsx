@@ -10,7 +10,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { boardKeyboardCoordinates } from '../keyboardCoordinates'
 import { useRef, useState } from 'react'
 import { findCard, moveCardLocal, parseDndId, sortCards } from '../boardOps'
 import type { BoardList, Card, NewCard, SortMode } from '../types'
@@ -59,7 +59,7 @@ export default function Board({
   const sensors = useSensors(
     // 少し動かしてからドラッグにする(クリックやフォーム操作を邪魔しない)
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
   )
 
   function onDragStart(e: DragStartEvent) {
