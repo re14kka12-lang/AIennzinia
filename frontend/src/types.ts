@@ -1,6 +1,6 @@
 export type Priority = 'high' | 'medium' | 'low'
 
-/** GET /api/tasks の1件(仮定。実 API に合わせてここを直す) */
+/** GET /api/tasks の1件 */
 export interface Card {
   id: number
   listId: number
@@ -10,7 +10,7 @@ export interface Card {
   dueDate: string | null // YYYY-MM-DD
 }
 
-/** GET /api/lists の1件(仮定) */
+/** GET /api/lists の1件 */
 export interface ListInfo {
   id: number
   title: string
