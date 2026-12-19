@@ -20,7 +20,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** ボード画面用の API(リストとタスク=カード)。 */
@@ -32,7 +31,7 @@ public class TaskController {
 	public record ListResponse(int id, String title, int position) {
 	}
 
-	public record TaskResponse(int id, int listId, String text, int position, String priority, LocalDate dueDate) {
+	public record TaskResponse(int id, int listId, String text, int position, Priority priority, LocalDate dueDate) {
 	}
 
 	public record CreateListRequest(@NotBlank @Size(max = 100) String title) {
@@ -41,34 +40,28 @@ public class TaskController {
 	public record CreateTaskRequest(
 			@NotNull Integer listId,
 			@NotBlank @Size(max = 500) String text,
-			@Pattern(regexp = "high|medium|low") String priority,
+			Priority priority,
 			LocalDate dueDate) {
 	}
 
 	public record UpdateTaskRequest(
 			@NotBlank @Size(max = 500) String text,
-			@Pattern(regexp = "high|medium|low") String priority,
+			Priority priority,
 			LocalDate dueDate) {
 	}
 
 	public record MoveTaskRequest(@NotNull Integer listId, @NotNull @Min(1) Integer position) {
 	}
 
-	private final TaskListRepository lists;
-
-	private final CardRepository cards;
-
 	private final BoardService board;
 
-	public TaskController(TaskListRepository lists, CardRepository cards, BoardService board) {
-		this.lists = lists;
-		this.cards = cards;
+	public TaskController(BoardService board) {
 		this.board = board;
 	}
 
 	@GetMapping("/api/lists")
 	public List<ListResponse> lists() {
-		return lists.findAllByOrderByPositionAsc().stream().map(TaskController::toResponse).toList();
+		return board.findLists().stream().map(TaskController::toResponse).toList();
 	}
 
 	/** keyword を指定すると、テキストに含まれるカードだけを返す。 */
@@ -79,7 +72,7 @@ public class TaskController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 					"keyword は " + MAX_KEYWORD_LENGTH + " 文字までです");
 		}
-		List<Card> found = kw.isEmpty() ? cards.findAllOrdered() : cards.search("%" + escapeLike(kw) + "%");
+		List<Card> found = board.findCards(kw.isEmpty() ? null : "%" + escapeLike(kw) + "%");
 		return found.stream().map(TaskController::toResponse).toList();
 	}
 
