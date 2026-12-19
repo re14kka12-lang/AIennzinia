@@ -15,10 +15,10 @@
     {
       "files": ["src/**/*.tsx"],
       "rules": {
-        "jsx-a11y/click-events-have-key-events": "warn",
+        "jsx-a11y/click-events-have-key-events": "error",
         "jsx-a11y/no-static-element-interactions": "warn",
         "jsx-a11y/no-noninteractive-element-interactions": "warn",
-        "jsx-a11y/prefer-tag-over-role": "warn",
+        "jsx-a11y/prefer-tag-over-role": "error",
         "jsx-a11y/no-autofocus": "warn"
       }
     }
