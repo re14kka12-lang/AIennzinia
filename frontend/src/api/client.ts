@@ -1,5 +1,16 @@
 import type { Card, ListInfo, NewCard } from '../types'
 
+/**
+ * 書き込み(追加、更新、移動、削除)を、1 件ずつ順番に送る。
+ * 続けて操作したときに、サーバーへ届く順が前後して、DB の順番が画面とずれるのを防ぐ。
+ */
+let writes: Promise<unknown> = Promise.resolve()
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = writes.then(task)
+  writes = result.catch(() => undefined)
+  return result
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
@@ -7,11 +18,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function send<T>(method: 'POST' | 'PATCH' | 'PUT', url: string, body: unknown): Promise<T> {
-  return request<T>(url, {
+  return enqueue(() => request<T>(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  })
+  }))
 }
 
 export function fetchLists(signal?: AbortSignal): Promise<ListInfo[]> {
@@ -43,9 +54,11 @@ export function updateTask(id: number, card: NewCard): Promise<Card> {
   return send<Card>('PUT', `/api/tasks/${id}`, card)
 }
 
-export async function deleteTask(id: number): Promise<void> {
-  const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
-  if (!res.ok) throw new Error(`/api/tasks/${id}: HTTP ${res.status}`)
+export function deleteTask(id: number): Promise<void> {
+  return enqueue(async () => {
+    const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`/api/tasks/${id}: HTTP ${res.status}`)
+  })
 }
 
 /** ユーザー名が既に使われているとき(HTTP 409) */
