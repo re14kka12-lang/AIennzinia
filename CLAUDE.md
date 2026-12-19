@@ -39,3 +39,7 @@
 - 停止してよいのは 8080 と 5173 を占有するプロセスのみ(ユーザー許可済み)。DB(5432)は `docker compose` で管理し、プロセスを直接停止しない。
 - ポートを変える起動オプション・環境変数(`--port`、`server.port`、`SERVER_PORT` など)は使わない(`.claude/settings.json` で拒否)。Vite は `strictPort: true`、バックエンドは `server.port=8080` を明示してある。
 - 起動手順は `/dev-servers` スキル(`.claude/skills/dev-servers/`)に従う。
+
+## 7. 品質レビュー
+- 「品質チェック」「レビュー」を頼まれたときは、`/quality-review` スキル(`.claude/skills/quality-review/`)の観点に従う。
+- 指摘と修正は分け、修正は別の Issue で行う。
