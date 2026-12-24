@@ -3,3 +3,12 @@
 # 開発サーバーのログ(/dev-servers スキルの出力)
 .backend.log
 .frontend.log
+
+# Terraform(state には秘密が入ることがあるため、Git に入れない)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+tfplan
+crash.log

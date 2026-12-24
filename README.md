@@ -48,11 +48,15 @@ flowchart LR
 .
 ├── backend/    Spring Boot(Java)。API と DB の操作、Flyway のマイグレーション
 ├── frontend/   React + TypeScript(Vite)。画面
+├── infra/      Terraform。AWS(EC2、RDS、ネットワーク)の定義
+├── deploy/     AWS へのデプロイ用スクリプトと設定(systemd、nginx)
 ├── docs/       要件定義などのドキュメント
 ├── docker-compose.yml   PostgreSQL の起動設定
 ├── .env.example         DB の接続設定の例
 └── CLAUDE.md            開発ルール
 ```
+
+AWS に置く構成(EC2 の nginx + Spring Boot、RDS)は、[インフラ構成](docs/インフラ構成.md)を参照。
 
 開発中の固定ポートは、バックエンド `8080`、フロントエンド `5173`、DB `5432`。Vite の `/api` は `127.0.0.1:8080` に中継される。
 
@@ -126,6 +130,7 @@ npm run dev
 | [データ設計](docs/データ設計.md) | ER図、テーブル定義、エクスポート形式 |
 | [非機能要件](docs/非機能要件.md) | 性能、信頼性、セキュリティなどの目標値 |
 | [技術選択](docs/技術選択.md) | 採用技術、バージョン、理由、見直す条件 |
+| [インフラ構成](docs/インフラ構成.md) | AWS の構成図、構成要素、ディレクトリ構成、運用の流れ |
 | [受け入れ条件](docs/受け入れ条件.md) | 完成と判断する条件 |
 
 ## 開発フロー

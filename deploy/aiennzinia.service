@@ -1,0 +1,22 @@
+[Unit]
+Description=aiennzinia backend (Spring Boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# ログインできない専用ユーザーで動かす
+User=aiennzinia
+Group=aiennzinia
+WorkingDirectory=/opt/aiennzinia
+# DB_URL と DB_USER(パスワードは入っていない)
+EnvironmentFile=/etc/aiennzinia/env
+# AWS CLI が設定ファイルを探す場所
+Environment=HOME=/opt/aiennzinia
+ExecStart=/opt/aiennzinia/run-backend.sh
+Restart=on-failure
+RestartSec=10
+# Java は、停止の合図(SIGTERM)を受けると、終了コード 143 で終わる。これは正常終了
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target
