@@ -1,15 +1,15 @@
 ---
 name: quality-review
-description: 実装の品質をレビューする観点(チェックポイント)。フロント(React)、バックエンド(Spring Boot)、文書と実装の整合を、チェックリストで点検する。「品質チェックして」「レビューして」「定石から外れていないか見て」のときに使う。
+description: 実装の品質をレビューする観点(チェックポイント)。フロント(React)、バックエンド(Spring Boot)、インフラ(Terraform、デプロイスクリプト)、文書と実装の整合を、チェックリストで点検する。「品質チェックして」「レビューして」「定石から外れていないか見て」のときに使う。
 ---
 
 # 品質レビューの観点
 
-2026-12 の品質チェック(Issue #36〜#43)で使った観点。指摘は **報告** と **修正** を分け、修正は別の Issue(1 Issue = 1 ブランチ = 1 PR)で行う。
+2026-12 の品質チェック(Issue #36〜#43)で使った観点。Terraform とデプロイスクリプトの観点は、2026-12 の AWS 構築(Issue #52〜#55)で追加した。指摘は **報告** と **修正** を分け、修正は別の Issue(1 Issue = 1 ブランチ = 1 PR)で行う。
 
 ## 進め方
 
-1. 要件定義書と `docs/` を読み、実装(`frontend/src`、`backend/src`)と突き合わせる
+1. 要件定義書と `docs/` を読み、実装(`frontend/src`、`backend/src`、`infra/`、`deploy/`)と突き合わせる
 2. 自動チェックを実行する(下の「実行するコマンド」)
 3. 下の観点で、コードを読んで点検する
 4. 結果を「実装の問題」と「文書と実装の差」に分けて報告する。実装を正として、差は文書を直す
@@ -22,6 +22,10 @@ description: 実装の品質をレビューする観点(チェックポイント
 | フロントの静的解析 | `cd frontend; npm run lint` | oxlint(hooks、a11y、suspicious)。警告も読む |
 | フロントのビルド | `cd frontend; npm run build` | 型エラー |
 | バックエンド | `cd backend; .\gradlew.bat check` | Checkstyle、SpotBugs、テスト |
+| Terraform の書式 | `cd infra; terraform fmt -check -recursive` | 書式の崩れ |
+| Terraform の構文 | `cd infra; terraform validate` | 参照の誤り、型、未使用の変数の手がかり |
+| Terraform の差分 | `cd infra; terraform plan -detailed-exitcode` | 終了コード 0 = 変更なし、2 = 差分あり。**plan は読み取りのみ**。apply と destroy は、ユーザーの許可なしに実行しない |
+| デプロイスクリプト | `bash -n deploy/*.sh`(あれば `shellcheck`) | シェルの構文 |
 
 ## フロントエンド(React、TypeScript)
 
@@ -51,6 +55,31 @@ description: 実装の品質をレビューする観点(チェックポイント
 - [ ] **SQL**: 利用者の入力を文字列連結で SQL にしない。LIKE の特殊文字をエスケープする(NF-20)
 - [ ] **命名**: 実体と名前が合っているか(例: パスワードのエンコーダーだけの `SecurityConfig`)
 - [ ] **テスト**: Service の分岐(移動、削除、範囲外、404)と、API の JSON の形・エラー形式(MockMvc)
+
+## インフラ(Terraform、AWS)
+
+- [ ] **秘密情報**: キー、パスワード、自分の IP(`terraform.tfvars`)、state(`*.tfstate`)が Git に入っていない(`.gitignore`)。`.terraform.lock.hcl` は入れる。DB パスワードは `random_password` と SSM の SecureString で扱い、コードに書かない(state には残る点を文書に書く)
+- [ ] **バージョン固定**: `required_version`、プロバイダを `~>` で固定している。使っていない変数・出力・プロバイダがない
+- [ ] **変数**: `description` と `type` がある。危険な値は `validation` で防ぐ(例: `0.0.0.0/0` を許可に使えない)。秘密の値の既定値を持たない
+- [ ] **ネットワークの最小化**: 受信に `0.0.0.0/0` がない。SSH は自分の IP の `/32` だけ。送信も必要なものに絞る。RDS は `publicly_accessible = false` で、EC2 の SG からだけ受ける。サブネットは、DB が複数の AZ にまたがる
+- [ ] **暗号化と IMDS**: EBS と RDS が暗号化されている。EC2 は IMDSv2(`http_tokens = "required"`)
+- [ ] **IAM の最小権限**: ロールは必要なパラメータ 1 つ、必要なマネージドポリシーだけ。`*` の許可やアクセスキーを EC2 に置かない
+- [ ] **置換の罠**: SG の説明、`key_name`、AMI、`user_data` など、変えるとリソースが作り直される属性を、うっかり変えていない。停止中でも `plan` が差分なしになる(`ignore_changes` の理由がコメントにある)
+- [ ] **費用**: NAT Gateway、ALB、Elastic IP、Multi-AZ、Secrets Manager、大きなインスタンスを使っていない。EC2 と RDS の停止手順がある。RDS の 7 日での自動再開に注意する
+- [ ] **意図的な割り切り**: バックアップなし、削除保護なし、最終スナップショットなし、単一 AZ、HTTP のみ、は、学習用として文書に書いてあるか(書いてあれば指摘にしない)
+- [ ] **出力の例**: `outputs.tf` のコマンド例が、そのまま貼って動く(`--query` の引用符など)
+- [ ] **文書との整合**: `docs/インフラ構成.md` の構成図、構成要素、ディレクトリ構成が、`infra/` と `deploy/` の実際と合っている(値は例でよい。構成要素の増減を見る)
+
+## デプロイスクリプト(`deploy/`)
+
+- [ ] **シェルの作法**: `set -euo pipefail`、変数の引用符、一時ファイルの後始末。何度実行しても同じ結果になる(冪等)
+- [ ] **秘密情報**: パスワードを引数、ログ、ディスクのファイルに出さない(SSM から起動時に取得する)
+- [ ] **接続先の取得**: IP、RDS のエンドポイントを固定で書かず、毎回 AWS や `terraform output` から取る
+- [ ] **移植性**: Windows 専用のコマンド(`gradlew.bat` など)に頼っていないか。頼るなら文書に書く
+- [ ] **systemd**: 専用ユーザー、`Restart=`、`EnvironmentFile`、可能なら `NoNewPrivileges`、`ProtectSystem` などの制限
+- [ ] **nginx**: `nginx -t` で確認してから reload する。API の中継先は `127.0.0.1`。警告(`types_hash` など)がない
+- [ ] **JVM**: メモリが小さいサーバーに合う設定(`-Xmx`、GC)
+- [ ] **バックエンドの待ち受け**: `server.address=127.0.0.1` のまま(NF-21)。外に出すのは nginx だけ
 
 ## 文書と実装の整合(実装を正とする)
 
